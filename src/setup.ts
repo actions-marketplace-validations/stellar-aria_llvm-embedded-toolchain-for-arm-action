@@ -1,4 +1,4 @@
-import * as fs from 'fs';
+import * as fs from 'fs-extra';
 import * as os from 'os';
 import * as path from 'path';
 
@@ -7,6 +7,7 @@ import * as tc from '@actions/tool-cache';
 import * as cache from '@actions/cache';
 import sha256File from 'sha256-file';
 
+import * as dmg from './dmg';
 import * as llvm from './llvm';
 
 export async function install(release: string, platform: string): Promise<string> {
@@ -70,6 +71,14 @@ export async function install(release: string, platform: string): Promise<string
     extractedPath = await tc.extractZip(llvmDownloadPath, installPath);
   } else if (distUrl.endsWith('.tar.gz')) {
     extractedPath = await tc.extractTar(llvmDownloadPath, installPath);
+  } else if (distUrl.endsWith('.tar.xz')) {
+    extractedPath = await tc.extractTar(llvmDownloadPath, installPath, 'xJ');
+  } else if (distUrl.endsWith('.dmg')) {
+    try {
+      extractedPath = await dmg.extract(llvmDownloadPath, installPath);
+    } catch (err) {
+      core.error(err);
+    }
   } else {
     throw new Error(`Can't decompress ${distUrl}`);
   }

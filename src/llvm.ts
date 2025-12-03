@@ -4,6 +4,9 @@ import semver from 'semver';
 import fetch from 'node-fetch';
 
 const versions: {[llvmRelease: string]: string[]} = {
+  '19.1.1': ['Darwin-universal', 'Windows-x86_64', 'Linux-x86_64'],
+  '18.1.3': ['Darwin-universal', 'Windows-x86_64', 'Linux-x86_64'],
+  '17.0.1': ['Darwin', 'Windows-x86_64', 'Linux-x86_64'],
   '16.0.0': ['Darwin', 'Windows-x86_64', 'Linux-x86_64'],
   '15.0.2': ['Windows-x86_64', 'Linux-x86_64'],
   '14.0.0': ['windows', 'linux'],
@@ -46,7 +49,7 @@ export function distributionUrl(version: string, platform: string): string {
   } else {
     switch (platform) {
       case 'darwin':
-        osName = 'Darwin';
+        osName = semver.satisfies(version, '<=17.0.1') ? 'Darwin' : 'Darwin-universal';
         break;
       case 'linux':
         osName = 'Linux-x86_64';
@@ -65,8 +68,26 @@ export function distributionUrl(version: string, platform: string): string {
   if (!versions[version].includes(osName)) {
     throw new Error(`invalid platform ${osName} for version ${version}`);
   }
-  const ext: string = platform === 'win32' ? 'zip' : 'tar.gz';
-  return baseUrl + `release-${version}/LLVMEmbeddedToolchainForArm-${version}-${osName}.${ext}`;
+
+  let ext: string;
+  if (platform === 'win32') {
+    ext = 'zip'; // All windows releases are zip
+  } else if (semver.satisfies(version, '<=16.0.0')) {
+    ext = 'tar.gz'; // older releases are all GZip
+  } else if (platform == 'darwin') {
+    ext = 'dmg'; // newer macOS are DiskImage
+  } else {
+    ext = 'tar.xz'; // newer releases are XZip
+  }
+
+  let filename: string;
+  if (semver.satisfies(version, '<=17.0.1')) {
+    filename = `release-${version}/LLVMEmbeddedToolchainForArm-${version}-${osName}.${ext}`;
+  } else {
+    filename = `release-${version}/LLVM-ET-Arm-${version}-${osName}.${ext}`;
+  }
+
+  return baseUrl + filename;
 }
 
 export async function getSHA256(version: string, platform: string): Promise<string> {
